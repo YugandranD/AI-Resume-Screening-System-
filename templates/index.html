@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,7 +12,7 @@
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom Stylesheet -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{% static 'style.css' %}">
 </head>
 <body>
     <!-- Top Decorative Glows -->
@@ -37,6 +38,9 @@
                 </button>
                 <button class="switch-btn" id="btnEmployer" onclick="switchDashboard('employer')">
                     <i class="fa-solid fa-briefcase"></i> Employer
+                </button>
+                <button class="switch-btn rag-tab-btn" id="btnRAG" onclick="switchDashboard('rag')">
+                    <i class="fa-solid fa-brain"></i> RAG Screening
                 </button>
             </nav>
         </header>
@@ -227,6 +231,99 @@
                     </div>
                 </div>
             </section>
+
+            <!-- ===== SECTION 3: RAG SCREENING DASHBOARD ===== -->
+            <section id="ragDashboard" class="dashboard-section">
+                <div class="welcome-box">
+                    <h2><i class="fa-solid fa-brain" style="color:var(--accent)"></i> RAG-Powered Candidate Screening</h2>
+                    <p>Upload candidate resumes and enter a job description. Our system retrieves semantically relevant resume passages and uses an LLM to generate evidence-based evaluations for each candidate.</p>
+                </div>
+
+                <div class="rag-grid">
+                    <!-- Left: Controls -->
+                    <div class="rag-left-col">
+
+                        <!-- Multi-resume Upload -->
+                        <div class="glass-card rag-upload-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-cloud-arrow-up"></i> Upload Candidate Resumes</h3>
+                            </div>
+                            <div class="card-body">
+                                <form id="ragUploadForm" enctype="multipart/form-data">
+                                    <div class="drop-zone" id="ragDropZone">
+                                        <div class="drop-zone-content" id="ragDropContent">
+                                            <i class="fa-solid fa-file-pdf file-icon"></i>
+                                            <p class="drop-zone-text">Drag &amp; drop PDF resumes or click to browse</p>
+                                            <p class="drop-zone-sub">Supports multiple PDFs (max 16 MB each)</p>
+                                        </div>
+                                        <input type="file" name="resume" id="ragFileInput" accept=".pdf" multiple style="display:none;">
+                                    </div>
+                                    <div id="ragFileList" class="rag-file-list"></div>
+                                    <button type="submit" class="primary-btn full-width" id="btnRagUpload">
+                                        <i class="fa-solid fa-upload"></i> Upload &amp; Index Resumes
+                                    </button>
+                                </form>
+                                <div class="loader-container" id="ragUploadLoader" style="display:none;">
+                                    <div class="spinner"></div>
+                                    <p>Extracting text &amp; building FAISS index...</p>
+                                </div>
+                                <div id="ragUploadResult"></div>
+                            </div>
+                        </div>
+
+                        <!-- Index Status -->
+                        <div class="glass-card rag-status-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-database"></i> Index Status</h3>
+                                <button class="secondary-btn-sm" onclick="loadIndexStatus()">
+                                    <i class="fa-solid fa-arrows-rotate"></i> Refresh
+                                </button>
+                            </div>
+                            <div class="card-body" id="indexStatusBody">
+                                <p class="no-data-text">Click Refresh to check index status.</p>
+                            </div>
+                        </div>
+
+                        <!-- Job Description Input -->
+                        <div class="glass-card rag-jd-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-file-signature"></i> Job Description</h3>
+                            </div>
+                            <div class="card-body">
+                                <form id="ragScreenForm">
+                                    <div class="form-group">
+                                        <label for="ragJobDesc"><i class="fa-solid fa-align-left"></i> Paste the full job description below</label>
+                                        <textarea id="ragJobDesc" rows="8" class="glass-input" placeholder="Include job title, required skills, experience, qualifications, and responsibilities..."></textarea>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="ragTopK"><i class="fa-solid fa-sliders"></i> Chunks to retrieve (FAISS top-k)</label>
+                                        <input type="number" id="ragTopK" class="glass-input" value="30" min="5" max="100">
+                                    </div>
+                                    <button type="submit" class="primary-btn full-width" id="btnRagScreen">
+                                        <i class="fa-solid fa-magnifying-glass-chart"></i> Screen Candidates with RAG
+                                    </button>
+                                </form>
+                                <div class="loader-container" id="ragScreenLoader" style="display:none;">
+                                    <div class="spinner"></div>
+                                    <p>Retrieving resume passages &amp; generating AI evaluations...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Right: Evaluation Results -->
+                    <div class="rag-results-col">
+                        <div id="ragResultsArea">
+                            <div class="no-data-state" id="ragNoResultsState">
+                                <i class="fa-solid fa-magnifying-glass-chart"></i>
+                                <h4>No screening results yet</h4>
+                                <p>Upload resumes and enter a job description, then click "Screen Candidates" to generate AI evaluations.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
 
         <!-- Footer -->
@@ -248,10 +345,14 @@
             if (role === 'seeker') {
                 document.getElementById('seekerDashboard').classList.add('active');
                 document.getElementById('btnSeeker').classList.add('active');
+            } else if (role === 'rag') {
+                document.getElementById('ragDashboard').classList.add('active');
+                document.getElementById('btnRAG').classList.add('active');
+                loadIndexStatus();
             } else {
                 document.getElementById('employerDashboard').classList.add('active');
                 document.getElementById('btnEmployer').classList.add('active');
-                loadEmployerJobs(); // Refresh jobs
+                loadEmployerJobs();
             }
         }
 
@@ -696,5 +797,345 @@
             });
         }
     </script>
+
+    <!-- ===== RAG Screening JavaScript ===== -->
+    <script>
+        // ── RAG Upload ───────────────────────────────────────────────────────
+        const ragDropZone = document.getElementById('ragDropZone');
+        const ragFileInput = document.getElementById('ragFileInput');
+
+        ragDropZone.addEventListener('click', () => ragFileInput.click());
+        ragDropZone.addEventListener('dragover', e => { e.preventDefault(); ragDropZone.classList.add('dragover'); });
+        ['dragleave', 'drop'].forEach(ev => ragDropZone.addEventListener(ev, () => ragDropZone.classList.remove('dragover')));
+        ragDropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            if (e.dataTransfer.files.length > 0) {
+                ragFileInput.files = e.dataTransfer.files;
+                updateRagFileList(e.dataTransfer.files);
+            }
+        });
+        ragFileInput.addEventListener('change', () => updateRagFileList(ragFileInput.files));
+
+        function updateRagFileList(files) {
+            const list = document.getElementById('ragFileList');
+            list.innerHTML = '';
+            const content = document.getElementById('ragDropContent');
+            content.innerHTML = `<i class="fa-solid fa-file-circle-check file-icon success-color"></i>
+                <p class="drop-zone-text text-success">${files.length} file(s) selected</p>
+                <p class="drop-zone-sub">Ready to upload and index.</p>`;
+            Array.from(files).forEach(f => {
+                const item = document.createElement('div');
+                item.className = 'rag-file-item';
+                item.innerHTML = `<i class="fa-solid fa-file-pdf"></i> <span>${f.name}</span> <span class="small-text-dim">(${(f.size/1024).toFixed(0)} KB)</span>`;
+                list.appendChild(item);
+            });
+        }
+
+        document.getElementById('ragUploadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!ragFileInput.files || ragFileInput.files.length === 0) {
+                alert('Please select at least one PDF resume.'); return;
+            }
+            const btn = document.getElementById('btnRagUpload');
+            const loader = document.getElementById('ragUploadLoader');
+            const resultDiv = document.getElementById('ragUploadResult');
+            btn.style.display = 'none';
+            loader.style.display = 'flex';
+            resultDiv.innerHTML = '';
+
+            const promises = Array.from(ragFileInput.files).map(file => {
+                const fd = new FormData();
+                fd.append('resume', file);
+                return fetch('/api/upload/', { method: 'POST', body: fd }).then(r => r.json());
+            });
+
+            Promise.all(promises).then(results => {
+                btn.style.display = 'block';
+                loader.style.display = 'none';
+                let html = '<div class="rag-upload-results">';
+                results.forEach(data => {
+                    if (data.error) {
+                        html += `<div class="rag-result-row error"><i class="fa-solid fa-circle-xmark"></i> <strong>Error:</strong> ${data.error}</div>`;
+                    } else {
+                        const idx = data.indexing || {};
+                        const idxStatus = idx.success
+                            ? `<span class="badge badge-success"><i class="fa-solid fa-check"></i> Indexed (${idx.chunk_count} chunks)</span>`
+                            : `<span class="badge badge-warning"><i class="fa-solid fa-triangle-exclamation"></i> ${idx.status || 'Index pending'}: ${idx.message || ''}</span>`;
+                        html += `
+                        <div class="rag-result-row success">
+                            <div><i class="fa-solid fa-user-check"></i> <strong>${data.candidate.name}</strong></div>
+                            <div class="small-text-dim">${data.candidate.email || ''} &bull; ${data.candidate.experience_years} yrs exp</div>
+                            <div class="mt-5">${idxStatus}</div>
+                        </div>`;
+                    }
+                });
+                html += '</div>';
+                resultDiv.innerHTML = html;
+                loadIndexStatus();
+                document.getElementById('ragFileList').innerHTML = '';
+                ragFileInput.value = '';
+                document.getElementById('ragDropContent').innerHTML = `<i class="fa-solid fa-file-pdf file-icon"></i>
+                    <p class="drop-zone-text">Drag & drop PDF resumes or click to browse</p>
+                    <p class="drop-zone-sub">Supports multiple PDFs (max 16 MB each)</p>`;
+            }).catch(err => {
+                btn.style.display = 'block';
+                loader.style.display = 'none';
+                resultDiv.innerHTML = `<p class="error-text"><i class="fa-solid fa-circle-xmark"></i> Upload failed: ${err.message}</p>`;
+            });
+        });
+
+        // ── Index Status ─────────────────────────────────────────────────────
+        function loadIndexStatus() {
+            fetch('/api/index-status/')
+            .then(r => r.json())
+            .then(data => {
+                const body = document.getElementById('indexStatusBody');
+                if (data.error) {
+                    body.innerHTML = `<p class="error-text">${data.error}</p>`; return;
+                }
+                const emptyBadge = data.is_empty
+                    ? '<span class="badge badge-danger">Empty</span>'
+                    : '<span class="badge badge-success">Ready</span>';
+                body.innerHTML = `
+                    <div class="index-stat-row">
+                        <span><i class="fa-solid fa-layer-group"></i> Total vectors indexed</span>
+                        <strong>${data.total_vectors}</strong>
+                    </div>
+                    <div class="index-stat-row">
+                        <span><i class="fa-solid fa-file-pdf"></i> Resumes indexed</span>
+                        <strong>${data.indexed_resume_file_count}</strong>
+                    </div>
+                    <div class="index-stat-row">
+                        <span><i class="fa-solid fa-circle-dot"></i> Status</span>
+                        ${emptyBadge}
+                    </div>`;
+            }).catch(() => {
+                document.getElementById('indexStatusBody').innerHTML = '<p class="error-text">Could not fetch index status.</p>';
+            });
+        }
+
+        // ── RAG Screening ────────────────────────────────────────────────────
+        document.getElementById('ragScreenForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const jd = document.getElementById('ragJobDesc').value.trim();
+            if (!jd) { alert('Please enter a job description.'); return; }
+
+            const btn = document.getElementById('btnRagScreen');
+            const loader = document.getElementById('ragScreenLoader');
+            const area = document.getElementById('ragResultsArea');
+            btn.style.display = 'none';
+            loader.style.display = 'flex';
+            area.innerHTML = '';
+
+            fetch('/api/screen/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    job_description: jd,
+                    top_k: parseInt(document.getElementById('ragTopK').value) || 30
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                btn.style.display = 'block';
+                loader.style.display = 'none';
+
+                if (!data.success) {
+                    area.innerHTML = `
+                        <div class="glass-card error-card">
+                            <div class="card-header"><h3><i class="fa-solid fa-circle-xmark"></i> Screening Failed</h3></div>
+                            <div class="card-body"><p class="error-text">${data.error || 'Unknown error.'}</p></div>
+                        </div>`;
+                    return;
+                }
+
+                if (!data.evaluations || data.evaluations.length === 0) {
+                    area.innerHTML = `
+                        <div class="no-data-state">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <h4>No candidates retrieved</h4>
+                            <p>${data.warning || 'No resume chunks matched the job description with sufficient similarity. Try uploading more resumes or using a more detailed job description.'}</p>
+                        </div>`;
+                    return;
+                }
+
+                let html = `
+                    <div class="rag-results-header">
+                        <h3><i class="fa-solid fa-circle-check"></i> Screening Complete</h3>
+                        <div class="rag-results-meta">
+                            <span class="badge badge-info">${data.candidates_evaluated} Candidate(s) Evaluated</span>
+                            <span class="badge badge-info">${data.total_indexed} Vectors Searched</span>
+                            ${data.warning ? `<span class="badge badge-warning">${data.warning}</span>` : ''}
+                        </div>
+                    </div>`;
+
+                data.evaluations.forEach((ev, idx) => {
+                    const scoreColor = ev.similarity_score >= 60 ? 'success-bg' : ev.similarity_score >= 35 ? 'warning-bg' : 'error-bg';
+                    const llmSection = ev.llm_success
+                        ? `<div class="llm-report">${markdownToHtml(ev.llm_response)}</div>`
+                        : `<div class="llm-error-notice"><i class="fa-solid fa-triangle-exclamation"></i> LLM evaluation unavailable: ${ev.llm_error || 'Unknown error'}</div>`;
+
+                    const chunksHtml = (ev.retrieved_chunks || []).map((c, i) =>
+                        `<div class="excerpt-block"><span class="excerpt-num">Excerpt ${i+1}</span><p>${escapeHtml(c)}</p></div>`
+                    ).join('');
+
+                    html += `
+                    <div class="glass-card rag-eval-card" id="eval-${idx}">
+                        <div class="rag-eval-header">
+                            <div class="rag-cand-info">
+                                <span class="candidate-name">${escapeHtml(ev.candidate_name)}</span>
+                                <span class="small-text-dim"><i class="fa-solid fa-file-pdf"></i> ${escapeHtml(ev.resume_filename)}</span>
+                                ${ev.candidate_email ? `<span class="small-text-dim"><i class="fa-solid fa-envelope"></i> ${escapeHtml(ev.candidate_email)}</span>` : ''}
+                            </div>
+                            <div class="match-score-badge ${scoreColor}">
+                                <div class="score-num">${ev.similarity_score}%</div>
+                                <div class="score-label">Semantic Match</div>
+                            </div>
+                        </div>
+                        <div class="rag-eval-body" id="eval-body-${idx}" style="display:none;">
+                            <div class="rag-section">
+                                <h5><i class="fa-solid fa-file-lines"></i> AI Evaluation Report</h5>
+                                ${llmSection}
+                            </div>
+                            <div class="rag-section">
+                                <h5><i class="fa-solid fa-quote-left"></i> Retrieved Resume Excerpts (${(ev.retrieved_chunks||[]).length} passages)</h5>
+                                <div class="excerpts-container">${chunksHtml}</div>
+                            </div>
+                            <p class="disclaimer-text"><i class="fa-solid fa-shield-halved"></i>
+                                The similarity score reflects semantic overlap between the resume and the job description. It is not a hiring recommendation.
+                                All evaluations must be reviewed by a qualified recruiter.
+                            </p>
+                        </div>
+                        <div class="rag-eval-actions">
+                            <button class="expand-btn" onclick="toggleEvalBody(${idx})">
+                                <i class="fa-solid fa-circle-info"></i> View Full Evaluation
+                            </button>
+                            ${ev.candidate_email ? `<a href="mailto:${escapeHtml(ev.candidate_email)}" class="primary-btn-sm" style="text-decoration:none;display:inline-block;">
+                                <i class="fa-solid fa-envelope-open-text"></i> Contact
+                            </a>` : ''}
+                        </div>
+                    </div>`;
+                });
+
+                area.innerHTML = html;
+            })
+            .catch(err => {
+                btn.style.display = 'block';
+                loader.style.display = 'none';
+                area.innerHTML = `<p class="error-text"><i class="fa-solid fa-circle-xmark"></i> Request failed: ${err.message}</p>`;
+            });
+        });
+
+        function toggleEvalBody(idx) {
+            const body = document.getElementById(`eval-body-${idx}`);
+            const btn = body.closest('.rag-eval-card').querySelector('.expand-btn');
+            if (body.style.display === 'none') {
+                body.style.display = 'block';
+                btn.innerHTML = '<i class="fa-solid fa-circle-chevron-up"></i> Hide Evaluation';
+            } else {
+                body.style.display = 'none';
+                btn.innerHTML = '<i class="fa-solid fa-circle-info"></i> View Full Evaluation';
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        function markdownToHtml(md) {
+            if (!md) return '';
+            return md
+                .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                .replace(/^## (.+)$/gm, '<h3 class="llm-h2">$1</h3>')
+                .replace(/^### (.+)$/gm, '<h4 class="llm-h3">$1</h4>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/^---$/gm, '<hr>')
+                .replace(/^- (.+)$/gm, '<li>$1</li>')
+                .replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>')
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/^(?!<[hul]|<hr|<p)(.+)$/gm, '<p>$1</p>');
+        }
+    </script>
+
+    <!-- ===== RAG CSS ===== -->
+    <style>
+        /* RAG Tab Button */
+        .rag-tab-btn { background: linear-gradient(135deg, #6c3483, #9b59b6) !important; }
+        .rag-tab-btn.active { box-shadow: 0 0 20px rgba(155,89,182,0.6) !important; }
+
+        /* RAG Grid Layout */
+        .rag-grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; }
+        .rag-left-col { display: flex; flex-direction: column; gap: 16px; }
+        .rag-results-col { min-height: 300px; }
+
+        /* File list */
+        .rag-file-list { margin: 10px 0; max-height: 120px; overflow-y: auto; }
+        .rag-file-item { display: flex; gap: 8px; align-items: center; padding: 6px 10px;
+            background: rgba(255,255,255,0.04); border-radius: 8px; margin-bottom: 4px;
+            font-size: 0.82rem; color: var(--text-secondary); }
+
+        /* Upload results */
+        .rag-upload-results { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+        .rag-result-row { padding: 10px 14px; border-radius: 12px; font-size: 0.85rem; }
+        .rag-result-row.success { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); }
+        .rag-result-row.error { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); }
+
+        /* Index status */
+        .index-stat-row { display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.88rem; }
+        .index-stat-row:last-child { border-bottom: none; }
+
+        /* Results header */
+        .rag-results-header { display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+        .rag-results-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+        .badge-info { background: rgba(99,179,237,0.2); color: #63b3ed;
+            border: 1px solid rgba(99,179,237,0.4); padding: 4px 10px; border-radius: 20px; font-size: 0.78rem; }
+
+        /* Evaluation card */
+        .rag-eval-card { margin-bottom: 16px; }
+        .rag-eval-header { display: flex; justify-content: space-between; align-items: flex-start;
+            padding: 16px 20px; flex-wrap: wrap; gap: 12px; }
+        .rag-cand-info { display: flex; flex-direction: column; gap: 4px; }
+        .rag-eval-body { padding: 0 20px 16px; border-top: 1px solid rgba(255,255,255,0.08); }
+        .rag-eval-actions { display: flex; gap: 12px; padding: 12px 20px;
+            border-top: 1px solid rgba(255,255,255,0.06); flex-wrap: wrap; }
+        .rag-section { margin-top: 20px; }
+        .rag-section h5 { font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 12px;
+            text-transform: uppercase; letter-spacing: 0.05em; }
+
+        /* LLM report */
+        .llm-report { background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px;
+            font-size: 0.88rem; line-height: 1.7; color: var(--text-primary); }
+        .llm-report .llm-h2 { font-size: 1rem; font-weight: 600; margin: 16px 0 8px;
+            color: var(--accent); border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; }
+        .llm-report .llm-h3 { font-size: 0.9rem; font-weight: 600; margin: 12px 0 6px; color: #a78bfa; }
+        .llm-report ul { padding-left: 20px; }
+        .llm-report li { margin-bottom: 4px; }
+        .llm-report hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 16px 0; }
+        .llm-error-notice { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3);
+            padding: 12px 16px; border-radius: 10px; color: #f59e0b; font-size: 0.86rem; }
+
+        /* Excerpts */
+        .excerpts-container { display: flex; flex-direction: column; gap: 10px; }
+        .excerpt-block { background: rgba(255,255,255,0.04); border-left: 3px solid var(--accent);
+            padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 0.82rem; line-height: 1.6;
+            color: var(--text-secondary); }
+        .excerpt-num { display: inline-block; font-size: 0.72rem; font-weight: 600;
+            color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+
+        /* Disclaimer */
+        .disclaimer-text { margin-top: 16px; font-size: 0.78rem; color: rgba(255,255,255,0.4);
+            font-style: italic; line-height: 1.5; }
+
+        /* Error card */
+        .error-card .card-body p { color: #f87171; }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .rag-grid { grid-template-columns: 1fr; }
+        }
+    </style>
 </body>
 </html>
